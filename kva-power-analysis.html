@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Machine kVA / Power Analysis</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap');
+
+:root{
+  --bg: #14171a;
+  --panel: #1c2126;
+  --panel-2: #22282e;
+  --border: #2c333a;
+  --border-bright: #3a424a;
+  --orange: #e8720c;
+  --teal: #45a99f;
+  --text: #e9e7e1;
+  --text-dim: #8e949b;
+  --text-faint: #5a6067;
+  --danger: #d8503a;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+  --cond: 'IBM Plex Sans Condensed', sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(ellipse at top left, rgba(69,169,159,0.06), transparent 60%),
+    radial-gradient(ellipse at bottom right, rgba(232,114,12,0.05), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font-family:var(--sans);
+  min-height:100vh;
+  padding:28px 18px 60px;
+}
+.app{max-width:1180px;margin:0 auto;}
+
+.hdr{
+  display:flex; align-items:flex-end; justify-content:space-between;
+  border-bottom:1px solid var(--border); padding-bottom:18px; margin-bottom:22px;
+  flex-wrap:wrap; gap:12px;
+}
+.hdr-left{display:flex; align-items:center; gap:14px;}
+.hdr-badge{
+  width:44px;height:44px;border-radius:6px;
+  background:linear-gradient(155deg,#2a3138,#181c20);
+  border:1px solid var(--border-bright);
+  position:relative;
+}
+.hdr-badge::after{
+  content:"kVA";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono); font-size:9px; font-weight:700; color:var(--orange); letter-spacing:.03em;
+}
+.hdr-title h1{
+  font-family:var(--cond); font-weight:700; font-size:22px; letter-spacing:.03em;
+  margin:0; text-transform:uppercase;
+}
+.hdr-title h1 span{color:var(--orange);}
+.hdr-title p{margin:2px 0 0; font-size:12.5px; color:var(--text-dim); font-family:var(--mono);}
+.hdr-right{font-family:var(--mono); font-size:11px; color:var(--text-faint); text-align:right; line-height:1.6;}
+.hdr-right b{color:var(--teal);}
+
+.main-grid{display:grid; grid-template-columns:1.5fr 1fr; gap:20px; align-items:start;}
+@media(max-width:900px){.main-grid{grid-template-columns:1fr;}}
+
+.card{
+  background:var(--panel); border:1px solid var(--border); border-radius:8px;
+  padding:20px; margin-bottom:16px;
+}
+.card h2{
+  font-family:var(--cond); font-size:14.5px; text-transform:uppercase; letter-spacing:.04em;
+  margin:0 0 2px; color:var(--text); display:flex; align-items:center; gap:8px;
+}
+.card h2 .n{
+  font-family:var(--mono); font-size:11px; color:var(--orange); background:rgba(232,114,12,.12);
+  padding:2px 7px; border-radius:3px;
+}
+.card .sub{font-size:12px; color:var(--text-dim); margin:2px 0 14px; font-family:var(--mono);}
+
+table.rows{width:100%; border-collapse:collapse;}
+table.rows th{
+  font-family:var(--cond); font-size:10.5px; text-transform:uppercase; letter-spacing:.03em;
+  color:var(--text-faint); text-align:left; padding:0 6px 6px; font-weight:600;
+}
+table.rows td{padding:4px 6px 4px 0; vertical-align:middle;}
+table.rows tr.datarow{background:var(--panel-2);}
+table.rows tr.datarow td:first-child{border-radius:5px 0 0 5px;}
+table.rows tr.datarow td:last-child{border-radius:0 5px 5px 0;}
+table.rows tr.datarow td{padding:8px 6px;}
+
+input[type=number], input[type=text], select{
+  width:100%; background:var(--bg); border:1px solid var(--border);
+  color:var(--text); padding:7px 8px; border-radius:5px; font-family:var(--mono);
+  font-size:12.5px; outline:none; transition:border-color .15s;
+}
+input[type=number]:focus, input[type=text]:focus, select:focus{border-color:var(--teal);}
+.desc-input{min-width:120px;}
+.rm{background:transparent; border:none; color:var(--danger); cursor:pointer; font-size:16px; line-height:1;}
+.row-kva{font-family:var(--mono); font-size:12.5px; color:var(--teal); font-weight:600; white-space:nowrap;}
+
+.btn{
+  background:var(--panel-2); border:1px solid var(--border-bright); color:var(--text);
+  padding:8px 14px; border-radius:5px; font-family:var(--cond); font-weight:600;
+  font-size:12px; text-transform:uppercase; letter-spacing:.03em; cursor:pointer; margin-top:8px;
+}
+.btn:hover{border-color:var(--teal); color:var(--teal);}
+.btn.ghost{background:transparent;}
+
+.note{
+  font-size:11.5px; color:var(--text-dim); background:var(--panel-2);
+  border-left:2px solid var(--teal); padding:8px 11px; border-radius:0 5px 5px 0;
+  margin-top:10px; line-height:1.55;
+}
+.note b{color:var(--text);}
+.note.warn{border-left-color:var(--orange);}
+
+.sticky{position:sticky; top:18px;}
+
+.label-tape{
+  background:#0c0d0e; border:1px solid #000; border-radius:3px;
+  padding:18px 22px; display:flex; align-items:center; gap:14px; position:relative;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03), 0 4px 14px rgba(0,0,0,.4);
+  margin-bottom:14px;
+}
+.label-tape::before, .label-tape::after{
+  content:""; position:absolute; width:8px; height:8px; border-radius:50%;
+  background:#000; box-shadow:inset 0 1px 2px rgba(0,0,0,.8), 0 0 0 1px #232527;
+  top:50%; transform:translateY(-50%);
+}
+.label-tape::before{left:8px;}
+.label-tape::after{right:8px;}
+.label-tape .lt-text{font-family:var(--mono); font-weight:700; font-size:30px; letter-spacing:.03em; color:#f2f2ee;}
+.label-tape .lt-sub{font-family:var(--mono); font-size:11px; color:#7d827f; letter-spacing:.06em; text-transform:uppercase;}
+
+.readout{
+  display:flex; justify-content:space-between; align-items:baseline;
+  padding:9px 0; border-bottom:1px solid var(--border); font-family:var(--mono);
+}
+.readout:last-child{border-bottom:none;}
+.readout .k{font-size:11.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.03em;}
+.readout .v{font-size:14.5px; color:var(--text); font-weight:600;}
+.readout .v.hl{color:var(--orange);}
+.readout .v.teal{color:var(--teal);}
+
+.breakdown{margin-top:14px;}
+.breakdown .brow{
+  display:flex; justify-content:space-between; font-family:var(--mono); font-size:11.5px;
+  padding:5px 0; color:var(--text-dim); border-bottom:1px dashed var(--border);
+}
+.breakdown .brow b{color:var(--text);}
+
+.field-inline{display:flex; gap:8px; align-items:center; margin-bottom:10px;}
+.field-inline label{font-family:var(--cond); font-size:11px; text-transform:uppercase; color:var(--text-dim); white-space:nowrap;}
+
+footer{
+  margin-top:20px; padding-top:16px; border-top:1px solid var(--border);
+  font-family:var(--mono); font-size:11px; color:var(--text-faint); line-height:1.7;
+}
+footer b{color:var(--text-dim);}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-badge"></div>
+      <div class="hdr-title">
+        <h1>MACHINE<span>/</span>kVA</h1>
+        <p>power analysis for nameplate rating — SANS 10142-1 / IEC 60204-1</p>
+      </div>
+    </div>
+    <div class="hdr-right">
+      REV A · <b>ZA / IEC</b><br>
+      400V 3ph · 230V 1ph, 50Hz
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div>
+
+      <!-- SECTION 1: MOTORS -->
+      <div class="card">
+        <h2><span class="n">01</span> Motors &amp; Drives</h2>
+        <p class="sub">Mechanical output basis — kVA = (kW output ÷ efficiency) ÷ power factor</p>
+        <table class="rows">
+          <thead><tr>
+            <th>Description</th><th>kW out</th><th>Eff %</th><th>PF</th><th>kVA</th><th></th>
+          </tr></thead>
+          <tbody id="motor_rows"></tbody>
+        </table>
+        <button class="btn ghost" onclick="addMotorRow()">+ Add motor / drive</button>
+      </div>
+
+      <!-- SECTION 2: FIXED / AUX LOADS -->
+      <div class="card">
+        <h2><span class="n">02</span> Fixed &amp; Auxiliary Loads</h2>
+        <p class="sub">Robot/PLC controllers, VFDs (rated input), CPTs, 24VDC supplies, heaters — use the datasheet's rated input directly</p>
+        <table class="rows">
+          <thead><tr>
+            <th>Description</th><th>Value</th><th>Unit</th><th>PF</th><th>kVA</th><th></th>
+          </tr></thead>
+          <tbody id="fixed_rows"></tbody>
+        </table>
+        <button class="btn ghost" onclick="addFixedRow()">+ Add fixed load</button>
+        <div class="note">
+          <b>24VDC / control supplies:</b> enter the PSU's own rated AC input (from its datasheet) as one line here. Don't itemise what's downstream of it on the 24V side — the PSU's input rating already accounts for its full output capacity.
+        </div>
+      </div>
+
+      <!-- SECTION 3: RESISTANCE WELDING -->
+      <div class="card">
+        <h2><span class="n">03</span> Resistance Welding Transformers</h2>
+        <p class="sub">Weld transformer nameplate kVA is rated at a specific duty cycle — normalise before adding to the total</p>
+        <table class="rows">
+          <thead><tr>
+            <th>Description</th><th>Rated kVA</th><th>Rated duty %</th><th>Use</th><th>Contributes</th><th></th>
+          </tr></thead>
+          <tbody id="weld_rows"></tbody>
+        </table>
+        <button class="btn ghost" onclick="addWeldRow()">+ Add weld transformer</button>
+        <div class="note warn">
+          <b>Duty-cycle normalisation:</b> kVA(100%) = kVA(rated) × √(rated duty% ÷ 100). A 100kVA welder at 50% duty ≈ 70.7kVA continuous-equivalent. "Use" lets you choose whether the nameplate value or the normalised value feeds the total — many shops use the normalised figure for the machine's overall kVA tag, but check what convention your plant/customer expects.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="sticky">
+      <div class="card">
+        <div class="label-tape">
+          <div><div class="lt-sub">machine nameplate rating</div><div class="lt-text" id="out_nameplate">— kVA</div></div>
+        </div>
+
+        <div class="readout"><span class="k">Motors &amp; drives</span><span class="v" id="out_motors">—</span></div>
+        <div class="readout"><span class="k">Fixed &amp; aux loads</span><span class="v" id="out_fixed">—</span></div>
+        <div class="readout"><span class="k">Welding (as selected)</span><span class="v" id="out_weld">—</span></div>
+        <div class="readout"><span class="k">Total connected kVA</span><span class="v teal" id="out_total">—</span></div>
+
+        <div class="field-inline" style="margin-top:14px;">
+          <label>Round nameplate to</label>
+          <select id="round_step">
+            <option value="0.1">nearest 0.1 kVA</option>
+            <option value="0.5" selected>nearest 0.5 kVA</option>
+            <option value="1">nearest 1 kVA</option>
+          </select>
+        </div>
+
+        <div class="readout"><span class="k">Supply voltage</span>
+          <span class="v">
+            <select id="supply_v" style="width:90px; display:inline-block;">
+              <option value="400">400 V</option>
+              <option value="525">525 V</option>
+              <option value="230">230 V</option>
+            </select>
+          </span>
+        </div>
+        <div class="readout"><span class="k">Total FLC at supply</span><span class="v hl" id="out_flc">—</span></div>
+        <div class="readout"><span class="k">Suggested main incomer (In)</span><span class="v hl" id="out_main">—</span></div>
+
+        <div class="note">
+          Incomer size uses the same Ib ≤ In rule as the breaker-sizing tool — round up to the nearest IEC 60947-2 standard rating. It does not include diversity; apply your own factor if the machine's loads genuinely never run simultaneously.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <b>Reference tool only.</b> This estimates total connected apparent power (kVA) for a machine nameplate from the loads you list. It assumes all listed loads except welders (before normalisation) run at their full rated input simultaneously — no diversity is applied unless you account for it yourself. Verify against IEC 60204-1's requirements for what the machine's technical documentation must state, and confirm your final tag value against your company's standard practice. Not a substitute for engineering review.
+  </footer>
+</div>
+
+<script>
+const STD = [6,10,13,16,20,25,32,40,50,63,80,100,125,160,200,225,250,315,350,400,500,630,700,800,1000,1250,1600,2000,2500,3200,4000,5000,6300];
+function roundUp(v){ for(const s of STD) if(s>=v-1e-9) return s; return STD[STD.length-1]; }
+function fmt(n){ return (Math.round(n*100)/100).toLocaleString(); }
+function roundStep(v, step){ return Math.ceil(v/step - 1e-9)*step; }
+
+let mId=0, fId=0, wId=0;
+let motorRows=[], fixedRows=[], weldRows=[];
+
+// ---- Motors ----
+function addMotorRow(desc='', kw=5.5, eff=90, pf=0.85){
+  motorRows.push({id:mId++, desc, kw, eff, pf});
+  renderMotors();
+}
+function removeMotorRow(id){ motorRows=motorRows.filter(r=>r.id!==id); renderMotors(); }
+function updMotor(id, field, val){
+  const r = motorRows.find(x=>x.id===id); if(!r) return;
+  r[field] = field==='desc' ? val : (parseFloat(val)||0);
+  renderMotors();
+}
+function renderMotors(){
+  const tb = document.getElementById('motor_rows');
+  tb.innerHTML='';
+  motorRows.forEach(r=>{
+    const kva = (r.eff>0 && r.pf>0) ? (r.kw/(r.eff/100))/r.pf : 0;
+    const tr = document.createElement('tr'); tr.className='datarow';
+    tr.innerHTML = `
+      <td><input class="desc-input" type="text" value="${r.desc}" placeholder="e.g. Conveyor M1" onchange="updMotor(${r.id},'desc',this.value)"></td>
+      <td><input type="number" step="0.1" value="${r.kw}" onchange="updMotor(${r.id},'kw',this.value)"></td>
+      <td><input type="number" step="1" value="${r.eff}" onchange="updMotor(${r.id},'eff',this.value)"></td>
+      <td><input type="number" step="0.01" value="${r.pf}" onchange="updMotor(${r.id},'pf',this.value)"></td>
+      <td class="row-kva">${fmt(kva)}</td>
+      <td><button class="rm" onclick="removeMotorRow(${r.id})">×</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  calcAll();
+}
+
+// ---- Fixed loads ----
+function addFixedRow(desc='', value=500, unit='va', pf=1){
+  fixedRows.push({id:fId++, desc, value, unit, pf});
+  renderFixed();
+}
+function removeFixedRow(id){ fixedRows=fixedRows.filter(r=>r.id!==id); renderFixed(); }
+function updFixed(id, field, val){
+  const r = fixedRows.find(x=>x.id===id); if(!r) return;
+  r[field] = (field==='desc'||field==='unit') ? val : (parseFloat(val)||0);
+  renderFixed();
+}
+function fixedRowKVA(r){
+  if(r.unit==='va') return r.value/1000;
+  if(r.unit==='kva') return r.value;
+  if(r.unit==='kw') return r.pf>0 ? r.value/r.pf : 0;
+  return 0;
+}
+function renderFixed(){
+  const tb = document.getElementById('fixed_rows');
+  tb.innerHTML='';
+  fixedRows.forEach(r=>{
+    const kva = fixedRowKVA(r);
+    const tr = document.createElement('tr'); tr.className='datarow';
+    tr.innerHTML = `
+      <td><input class="desc-input" type="text" value="${r.desc}" placeholder="e.g. Robot 1 controller" onchange="updFixed(${r.id},'desc',this.value)"></td>
+      <td><input type="number" step="0.1" value="${r.value}" onchange="updFixed(${r.id},'value',this.value)"></td>
+      <td><select onchange="updFixed(${r.id},'unit',this.value)">
+        <option value="va" ${r.unit==='va'?'selected':''}>VA</option>
+        <option value="kva" ${r.unit==='kva'?'selected':''}>kVA</option>
+        <option value="kw" ${r.unit==='kw'?'selected':''}>kW (elec.)</option>
+      </select></td>
+      <td><input type="number" step="0.01" value="${r.pf}" ${r.unit!=='kw'?'disabled':''} onchange="updFixed(${r.id},'pf',this.value)"></td>
+      <td class="row-kva">${fmt(kva)}</td>
+      <td><button class="rm" onclick="removeFixedRow(${r.id})">×</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  calcAll();
+}
+
+// ---- Weld transformers ----
+function addWeldRow(desc='', kva=80, dutyPct=50, use='norm'){
+  weldRows.push({id:wId++, desc, kva, dutyPct, use});
+  renderWeld();
+}
+function removeWeldRow(id){ weldRows=weldRows.filter(r=>r.id!==id); renderWeld(); }
+function updWeld(id, field, val){
+  const r = weldRows.find(x=>x.id===id); if(!r) return;
+  r[field] = (field==='desc'||field==='use') ? val : (parseFloat(val)||0);
+  renderWeld();
+}
+function renderWeld(){
+  const tb = document.getElementById('weld_rows');
+  tb.innerHTML='';
+  weldRows.forEach(r=>{
+    const norm = r.kva*Math.sqrt(Math.max(r.dutyPct,0.001)/100);
+    const contrib = r.use==='norm' ? norm : r.kva;
+    const tr = document.createElement('tr'); tr.className='datarow';
+    tr.innerHTML = `
+      <td><input class="desc-input" type="text" value="${r.desc}" placeholder="e.g. Weld gun WT1" onchange="updWeld(${r.id},'desc',this.value)"></td>
+      <td><input type="number" step="1" value="${r.kva}" onchange="updWeld(${r.id},'kva',this.value)"></td>
+      <td><input type="number" step="1" value="${r.dutyPct}" onchange="updWeld(${r.id},'dutyPct',this.value)"></td>
+      <td><select onchange="updWeld(${r.id},'use',this.value)">
+        <option value="norm" ${r.use==='norm'?'selected':''}>Normalised (100%)</option>
+        <option value="raw" ${r.use==='raw'?'selected':''}>Nameplate as-is</option>
+      </select></td>
+      <td class="row-kva">${fmt(contrib)} <span style="color:var(--text-faint)">(norm ${fmt(norm)})</span></td>
+      <td><button class="rm" onclick="removeWeldRow(${r.id})">×</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  calcAll();
+}
+
+// ---- Totals ----
+function calcAll(){
+  const motorsKVA = motorRows.reduce((s,r)=> s + ((r.eff>0&&r.pf>0)?(r.kw/(r.eff/100))/r.pf:0), 0);
+  const fixedKVA = fixedRows.reduce((s,r)=> s + fixedRowKVA(r), 0);
+  const weldKVA = weldRows.reduce((s,r)=>{
+    const norm = r.kva*Math.sqrt(Math.max(r.dutyPct,0.001)/100);
+    return s + (r.use==='norm' ? norm : r.kva);
+  }, 0);
+  const total = motorsKVA + fixedKVA + weldKVA;
+
+  document.getElementById('out_motors').textContent = fmt(motorsKVA)+' kVA';
+  document.getElementById('out_fixed').textContent = fmt(fixedKVA)+' kVA';
+  document.getElementById('out_weld').textContent = fmt(weldKVA)+' kVA';
+  document.getElementById('out_total').textContent = fmt(total)+' kVA';
+
+  const step = parseFloat(document.getElementById('round_step').value);
+  const nameplate = roundStep(total, step);
+  document.getElementById('out_nameplate').textContent = fmt(nameplate)+' kVA';
+
+  const v = parseFloat(document.getElementById('supply_v').value);
+  const flc = (total*1000)/(Math.sqrt(3)*v);
+  document.getElementById('out_flc').textContent = fmt(flc)+' A';
+  document.getElementById('out_main').textContent = roundUp(flc)+' A';
+}
+document.getElementById('round_step').addEventListener('change', calcAll);
+document.getElementById('supply_v').addEventListener('change', calcAll);
+
+// seed with a typical automotive station example
+addMotorRow('Conveyor motor M1', 2.2, 89, 0.83);
+addMotorRow('Conveyor motor M2', 1.5, 87, 0.81);
+addFixedRow('Robot 1 controller', 5, 'kva', 1);
+addFixedRow('CPT (control transformer)', 1000, 'va', 1);
+addFixedRow('24VDC power supply (input rating)', 480, 'va', 1);
+addWeldRow('Weld gun WT1', 80, 50, 'norm');
+</script>
+</body>
+</html>
